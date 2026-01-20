@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Device Care - Final Prototype v7</title>
+    <style>
+        :root {
+            --primary: #005f9e; /* Hochschul-Blau */
+            --primary-dark: #004a7c;
+            --bg: #f4f4f4;
+            --card-bg: #ffffff;
+            --text: #333;
+            --text-light: #666;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- LOGIN SCREEN --- */
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, var(--primary), #003366);
+            display: flex; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .login-box {
+            background: white; padding: 40px; border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); width: 300px; text-align: center;
+        }
+        .login-input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .error-msg { color: var(--danger); font-size: 0.9rem; display: none; margin-bottom: 10px; }
+
+        /* --- APP LAYOUT --- */
+        #app-container { display: none; display: flex; height: 100vh; }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px; background-color: var(--card-bg); padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05); display: flex; flex-direction: column; flex-shrink: 0;
+        }
+        .logo { font-size: 1.2rem; font-weight: bold; color: var(--primary); margin-bottom: 40px; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 15px; cursor: pointer; border-radius: 8px; margin-bottom: 5px; transition: background 0.3s; display: flex; align-items: center; }
+        .nav-item:hover, .nav-item.active { background-color: #eef6fb; color: var(--primary); font-weight: 600; }
+
+        /* Main Content */
+        .main { flex: 1; padding: 30px; overflow-y: auto; position: relative; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+
+        /* User Profile */
+        .user-container { position: relative; }
+        .user-profile { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 5px 10px; border-radius: 8px; transition: background 0.2s; }
+        .user-profile:hover { background-color: #e0e0e0; }
+        .avatar { width: 40px; height: 40px; background-color: var(--primary); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; }
+        .dropdown-menu { display: none; position: absolute; top: 55px; right: 0; background: white; width: 200px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-radius: 8px; overflow: hidden; z-index: 100; border: 1px solid #eee; }
+        .dropdown-item { padding: 12px 20px; cursor: pointer; display: block; color: var(--text); }
+        .dropdown-item:hover { background-color: #f4f4f4; }
+        .dropdown-item.logout { color: var(--danger); border-top: 1px solid #eee; }
+
+        /* Grid System */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        
+        /* General Card Styles */
+        .card { background: var(--card-bg); border-radius: 12px; padding: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .card h2 { margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; color: var(--primary); }
+        
+        /* FORM STYLES */
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; margin-top: 15px; }
+        input, select, textarea { width: 100%; padding: 12px; margin-bottom: 5px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 1rem; font-family: inherit; }
+        input:read-only { background-color: #f0f0f0; color: #555; border-color: #ccc; cursor: not-allowed; }
+        .note-box { background: #fff3cd; color: #856404; padding: 15px; border-radius: 8px; font-size: 0.9rem; margin-top: 20px; line-height: 1.5; border-left: 4px solid #ffeeba; }
+        
+        /* HIDDEN FIELD ANIMATION */
+        .hidden-field { display: none; animation: slideDown 0.3s ease-in-out; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+
+        /* Dashboard Specifics */
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; }
+        .label { color: var(--text-light); }
+        .value { font-weight: 600; font-family: monospace; }
+
+        .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .support-btn {
+            background: #f8f9fa; border: 1px solid #ddd; border-radius: 8px; padding: 15px;
+            text-align: center; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 5px;
+        }
+        .support-btn:hover { background: #eef6fb; border-color: var(--primary); color: var(--primary); }
+        .support-icon { font-size: 1.5rem; }
+        .support-label { font-size: 0.85rem; font-weight: 500; }
+
+        .action-card { text-align: center; cursor: pointer; border-left: 5px solid var(--primary); }
+        .action-card.return { border-left-color: var(--danger); }
+        .action-card.exchange { border-left-color: var(--warning); }
+
+        /* DIAGNOSIS STYLES */
+        .check-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid #eee; }
+        .check-name { display: flex; align-items: center; gap: 10px; }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .status-ok { color: var(--success); font-weight: bold; }
+        .status-fail { color: var(--danger); font-weight: bold; }
+        
+        .result-box {
+            background-color: #fff3cd; border: 1px solid #ffeeba; color: #856404; 
+            padding: 20px; border-radius: 8px; margin-top: 20px; display: none; animation: fadeIn 0.5s;
+        }
+        .recommendation { margin-top: 15px; background: white; padding: 15px; border-radius: 8px; border-left: 4px solid var(--primary); }
+
+        /* MODAL SUCCESS STYLE */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); z-index: 2000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: popUp 0.3s;
+        }
+        @keyframes popUp { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* Detailed Pages Styles */
+        .ticket-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .ticket-table th, .ticket-table td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; }
+        .badge-open { background: #e3f2fd; color: #0d47a1; }
+        .badge-closed { background: #e8f5e9; color: #1b5e20; }
+        
+        .progress-bar { background: #eee; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 1s ease-in-out; }
+
+        /* Buttons */
+        .btn { background-color: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 1rem; width: 100%; }
+        .btn:hover { background-color: var(--primary-dark); }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+
+        /* Views Animation */
+        .view-section { display: none; animation: fadeIn 0.3s ease; }
+        .view-section.active-view { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <div style="font-size: 3rem; margin-bottom: 10px;">💻</div>
+            <h2 style="color: var(--primary);">Campus Device Care</h2>
+            <input type="text" id="username" class="login-input" placeholder="Benutzername (Nima)">
+            <input type="password" id="password" class="login-input" placeholder="Passwort (1234)">
+            <p id="login-error" class="error-msg">Falsche Zugangsdaten!</p>
+            <button class="btn" onclick="performLogin()">Anmelden</button>
+        </div>
+    </div>
+
+    <div id="app-container" style="display: none;">
+        
+        <aside class="sidebar">
+            <div class="logo">💻 Device Care</div>
+            <div class="nav-item active" onclick="navigate('dashboard', this)">🏠 Dashboard</div>
+            <div class="nav-item" id="nav-diagnosis" onclick="startDiagnosis(this)">🩺 System Diagnose</div>
+            
+            <div class="nav-item" onclick="navigate('battery', this)">🔋 Akku & Energie</div>
+            <div class="nav-item" onclick="navigate('support', this)">🛠️ Support & Tickets</div>
+            <div class="nav-item" onclick="navigate('impact', this)">🌱 Mein Impact</div>
+        </aside>
+
+        <main class="main">
+            <header class="header">
+                <div>
+                    <h1 id="page-title" style="margin:0;">Dashboard</h1>
+                    <small>Willkommen zurück, Nima</small>
+                </div>
+                <div class="user-container">
+                    <div class="user-profile" onclick="toggleUserMenu()">
+                        <div style="text-align: right;">
+                            <span style="display:block; font-weight:bold;">Nima</span>
+                            <span style="font-size:0.8rem; color:#666;">Student</span>
+                        </div>
+                        <div class="avatar">N</div>
+                        <span>▼</span>
+                    </div>
+                    <div id="user-dropdown" class="dropdown-menu">
+                        <div class="dropdown-item" onclick="alert('Profil')">👤 Profil bearbeiten</div>
+                        <div class="dropdown-item" onclick="alert('Settings')">⚙️ Einstellungen</div>
+                        <div class="dropdown-item logout" onclick="performLogout()">🚪 Abmelden</div>
+                    </div>
+                </div>
+            </header>
+
+            <div id="view-dashboard" class="view-section active-view">
+                <div class="grid">
+                    
+                    <div class="card">
+                        <h2>💻 Mein Gerät</h2>
+                        <div class="info-row">
+                            <span class="label">Modell:</span>
+                            <span class="value">Lenovo ThinkPad X1</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">Seriennummer:</span>
+                            <span class="value">PF-2X99A1</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">Produktnummer:</span>
+                            <span class="value">20U9003SGE</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">BIOS-Version:</span>
+                            <span class="value">N2WET30W (1.20)</span>
+                        </div>
+                    </div>
+
+                    <div class="card" onclick="navigate('battery', document.querySelectorAll('.nav-item')[1])" style="cursor:pointer;">
+                        <h2>🔋 Batterie Zustand</h2>
+                        <div style="text-align: center; padding: 10px;">
+                            <div style="font-size: 2.5rem; color: var(--success);">Gut</div>
+                            <p style="color: var(--text-light); margin: 5px 0;">Kapazität: 92%</p>
+                            <div style="background: #eee; height: 10px; border-radius: 5px; margin-top: 10px;">
+                                <div style="background: var(--success); width: 92%; height: 100%; border-radius: 5px;"></div>
+                            </div>
+                            <p style="font-size: 0.8rem; margin-top: 10px;">(Klicken für Details)</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>💾 Speicherplatz</h2>
+                        <div style="text-align: center; padding: 10px;">
+                            <div style="font-size: 2.5rem; color: var(--primary);">230 GB</div>
+                            <p style="color: var(--text-light); margin: 5px 0;">Frei von 512 GB</p>
+                            <div style="background: #eee; height: 10px; border-radius: 5px; margin-top: 10px;">
+                                <div style="background: var(--primary); width: 45%; height: 100%; border-radius: 5px;"></div>
+                            </div>
+                            <p style="font-size: 0.8rem; margin-top: 10px;">SSD Zustand: Gesund</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>📅 Nächste Inspektion</h2>
+                        <div style="text-align: center; padding: 10px;">
+                            <div style="font-size: 1.5rem; font-weight: bold; color: var(--primary);">15. April 2026</div>
+                            <p style="color: var(--text-light);">Empfohlener Wartungstermin</p>
+                            <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+                            <p style="font-size: 0.9rem;">Grund: Präventive Lüfterreinigung.</p>
+                        </div>
+                    </div>
+
+                    <div class="card" style="grid-column: span 1;">
+                        <h2>🛠️ Support Services</h2>
+                        <div class="support-grid">
+                            <div class="support-btn" onclick="startDiagnosis()">
+                                <span class="support-icon">🩺</span>
+                                <span class="support-label">Diagnose</span>
+                            </div>
+                            <div class="support-btn" onclick="navigate('support', document.querySelectorAll('.nav-item')[2])">
+                                <span class="support-icon">🎫</span>
+                                <span class="support-label">Tickets</span>
+                            </div>
+                            <div class="support-btn" onclick="alert('Tel: 069-123456')">
+                                <span class="support-icon">📞</span>
+                                <span class="support-label">Kontakt</span>
+                            </div>
+                            <div class="support-btn" onclick="alert('Öffne PDF...')">
+                                <span class="support-icon">📖</span>
+                                <span class="support-label">User Guide</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card action-card return" onclick="alert('Rückgabeprozess gestartet.')">
+                        <h2>📦 Rückgabe</h2>
+                        <p>Gerät nicht mehr benötigt?</p>
+                        <span style="font-size: 2rem;">🔙</span>
+                        <p style="font-size: 0.9rem; color: var(--danger);">Hier klicken</p>
+                    </div>
+
+                    <div class="card action-card exchange" onclick="alert('Umtauschprüfung läuft...')">
+                        <h2>🔄 Umtausch</h2>
+                        <p>Gerät defekt oder Upgrade?</p>
+                        <span style="font-size: 2rem;">💻</span>
+                        <p style="font-size: 0.9rem; color: var(--warning);">Hier klicken</p>
+                    </div>
+
+                </div>
+            </div>
+
+            <div id="view-diagnosis" class="view-section">
+                <div class="card" style="max-width: 800px; margin: 0 auto;">
+                    <h2>🩺 System-Diagnose</h2>
+                    <p style="margin-bottom: 20px;">Das System überprüft deine Hardwarekomponenten. Bitte warten...</p>
+                    
+                    <div id="diagnosis-steps">
+                        <div class="check-item">
+                            <div class="check-name">💾 Arbeitsspeicher (RAM)</div>
+                            <div id="status-ram" class="status-pending"><div class="spinner"></div></div>
+                        </div>
+                        <div class="check-item">
+                            <div class="check-name">💿 Festplatte (SSD)</div>
+                            <div id="status-ssd" class="status-pending" style="display:none;"><div class="spinner"></div></div>
+                        </div>
+                        <div class="check-item">
+                            <div class="check-name">🔋 Akku-Spannung</div>
+                            <div id="status-battery" class="status-pending" style="display:none;"><div class="spinner"></div></div>
+                        </div>
+                        <div class="check-item">
+                            <div class="check-name">💨 Lüfter & Thermik</div>
+                            <div id="status-fan" class="status-pending" style="display:none;"><div class="spinner"></div></div>
+                        </div>
+                    </div>
+
+                    <div id="diagnosis-result" class="result-box">
+                        <h3 style="margin-top:0;">⚠️ Problem erkannt: Lüfterleistung eingeschränkt</h3>
+                        <p>Die Sensoren melden eine erhöhte Temperatur bei hoher Lüfterdrehzahl. Dies deutet auf eine Verschmutzung hin.</p>
+                        
+                        <div class="recommendation">
+                            <h4>🛠️ Empfohlene Wartung:</h4>
+                            <p><strong>Lüfterreinigung erforderlich.</strong> Dies verhindert Überhitzung und verlängert die Lebensdauer.</p>
+                            <div style="display:flex; gap:10px; margin-top:15px;">
+                                <button class="btn" onclick="openTicketForm()">Termin buchen</button>
+                                <button class="btn-outline" onclick="alert('Video: Wie reinige ich sicher?')">Anleitung (DIY)</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px; text-align: center;">
+                        <button class="btn-outline" onclick="navigate('dashboard', document.querySelectorAll('.nav-item')[0])">Zurück zum Dashboard</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-support" class="view-section">
+                <div class="grid">
+                    <div class="card">
+                        <h2>Neues Ticket erstellen</h2>
+                        <p>Hast du ein Problem mit Hardware oder Software? Melde es hier.</p>
+                        <button class="btn" onclick="openTicketForm()">📝 Problem melden</button>
+                    </div>
+                    <div class="card">
+                        <h2>Self-Service (FAQ)</h2>
+                        <ul style="padding-left:20px; color:var(--primary); cursor:pointer;">
+                            <li>Wie kalibriere ich meinen Akku?</li>
+                            <li>WLAN Eduroam verbindet nicht</li>
+                            <li>Ersatzgerät beantragen</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="card" style="margin-top: 20px;">
+                    <h2>Deine Ticket-Historie</h2>
+                    <table class="ticket-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Thema</th>
+                                <th>Datum</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ticket-history-body">
+                            <tr>
+                                <td>#9211</td>
+                                <td>Lüftergeräusche laut</td>
+                                <td>12.01.2026</td>
+                                <td><span class="badge badge-closed">Geschlossen</span></td>
+                            </tr>
+                            <tr>
+                                <td>#8823</td>
+                                <td>Taste 'E' klemmt</td>
+                                <td>05.11.2025</td>
+                                <td><span class="badge badge-closed">Repariert</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-ticket-form" class="view-section">
+                <div class="card" style="max-width: 600px; margin: 0 auto;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h2>📝 Neues Ticket</h2>
+                        <button class="btn-outline" onclick="navigate('support', document.querySelectorAll('.nav-item')[2])">Abbrechen</button>
+                    </div>
+                    
+                    <form id="supportForm" onsubmit="submitTicket(event)">
+                        
+                        <div style="display:flex; gap:10px;">
+                            <div style="flex:1;">
+                                <label>Gerätemodell</label>
+                                <input type="text" value="Lenovo ThinkPad X1 Carbon" readonly>
+                            </div>
+                            <div style="flex:1;">
+                                <label>Seriennummer</label>
+                                <input type="text" value="PF-2X99A1" readonly>
+                            </div>
+                        </div>
+            
+                        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+            
+                        <label for="issue">Was ist das Problem?</label>
+                        <select id="issue" onchange="toggleOtherField()" required>
+                            <option value="" disabled selected>Bitte wählen...</option>
+                            <option value="battery">🔋 Akku lädt nicht / ist schwach</option>
+                            <option value="screen">💻 Bildschirm flackert / schwarz</option>
+                            <option value="keyboard">⌨️ Tastatur / Tasten klemmen</option>
+                            <option value="fan">💨 Problem mit Lüfter & Thermik</option>
+                            <option value="software">💿 Software startet nicht</option>
+                            <option value="other">❓ Sonstiges / Anderes</option>
+                        </select>
+                        
+                        <div id="other-container" class="hidden-field" style="margin-top:10px; padding:15px; background:#f9f9f9; border-radius:8px; border:1px solid #eee;">
+                            <label for="custom-subject" style="margin-top:0;">Betreff / Thema:</label>
+                            <input type="text" id="custom-subject" placeholder="Kurze Zusammenfassung (z.B. Scharnier gebrochen)">
+
+                            <label for="custom-desc">Problembeschreibung:</label>
+                            <textarea id="custom-desc" rows="3" placeholder="Bitte beschreiben Sie das Problem..."></textarea>
+                        </div>
+            
+                        <label for="appointment">Nächstmöglicher Termin (IT-Support Gebäude 4, Raum 201)</label>
+                        <select id="appointment" required>
+                            </select>
+            
+                        <label for="phone">Telefonnummer (für Rückfragen)</label>
+                        <input type="tel" id="phone" value="015 775240566" readonly>
+            
+                        <label for="email">E-Mail Adresse</label>
+                        <input type="email" id="email" value="Nima@uni-xyz.de" readonly>
+                        
+                        <div class="note-box">
+                            <strong>ℹ️ Wichtiger Hinweis:</strong><br>
+                            Bitte beachten Sie, dass die Bearbeitung Ihres Anliegens in der Regel <strong>3 Werktage</strong> dauert.<br><br>
+                            Für dringende Angelegenheiten kontaktieren Sie uns bitte telefonisch unter <strong>069 12345678</strong> oder kommen Sie persönlich in <strong>Gebäude 4, Raum 201</strong> vorbei.
+                        </div>
+            
+                        <button type="submit" class="btn" style="margin-top: 20px;">Ticket jetzt absenden</button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="view-battery" class="view-section">
+                <div class="card" style="margin-bottom: 20px;">
+                    <h2>Detaillierte Batterie-Analyse</h2>
+                    <div style="display:flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+                        <div style="flex:1; min-width: 250px;">
+                            <p><strong>Design-Kapazität:</strong> 50.000 mWh</p>
+                            <p><strong>Aktuelle Kapazität:</strong> 46.000 mWh (92%)</p>
+                            <p><strong>Ladezyklen:</strong> 142 / 1000</p>
+                            <p><strong>Temperatur:</strong> 34°C</p>
+                        </div>
+                        <div style="flex:1; min-width: 250px; background:#f9f9f9; padding:15px; border-radius:8px;">
+                            <h3 style="margin-top:0; color: var(--primary);">Smart Charging 🧠</h3>
+                            <p style="font-size:0.9rem;">Begrenzt Ladung auf 80%, um die chemische Alterung zu verlangsamen.</p>
+                            <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                                <input type="checkbox" checked> <span>Smart Charging aktivieren</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2>Verbrauchshistorie (7 Tage)</h2>
+                    <div style="height: 150px; background: #eee; display:flex; align-items:flex-end; justify-content:space-around; padding-bottom:10px; border-radius: 8px;">
+                        <div style="width:30px; height:60%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:80%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:40%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:90%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:50%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:70%; background:var(--primary); border-radius: 4px;"></div>
+                        <div style="width:30px; height:60%; background:var(--primary); border-radius: 4px;"></div>
+                    </div>
+                    <small style="display:block; text-align:center; margin-top:5px;">Mo - Di - Mi - Do - Fr - Sa - So</small>
+                </div>
+            </div>
+
+            <div id="view-impact" class="view-section">
+                <div class="grid">
+                    <div class="card" style="text-align: center;">
+                        <div style="font-size:3rem;">🌳</div>
+                        <h2>Dein Öko-Score</h2>
+                        <p style="font-size:2rem; font-weight:bold; color:var(--success);">85/100</p>
+                        <p>Top 10% der Studierenden!</p>
+                    </div>
+                    <div class="card">
+                        <h2>Was bedeutet das?</h2>
+                        <p>Durch die Nutzung von <strong>Predictive Maintenance</strong> und die Verlängerung der Lebensdauer deines Laptops um 6 Monate hast du rechnerisch:</p>
+                        <ul>
+                            <li><strong>120 kg CO₂</strong> vermieden (Produktion eines Neugeräts)</li>
+                            <li><strong>1800 Liter Wasser</strong> gespart (Rohstoffgewinnung)</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="card" style="margin-top: 20px;">
+                    <h2>Nächste Ziele</h2>
+                    <div style="margin-top:10px;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span>Gerät 3 Jahre nutzen</span>
+                            <span>28 / 36 Monate</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 77%; background:var(--success);"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="success-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div style="font-size: 4rem; margin-bottom: 10px;">✅</div>
+            <h2 style="color: var(--success); margin:0;">Ticket Gesendet!</h2>
+            <p style="color: #666;">Wir erwarten Sie zum gewählten Termin.</p>
+            
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: left; font-size: 0.9rem; border-left: 4px solid var(--success);">
+                <strong>Ticket-ID:</strong> <span id="modal-ticket-id">...</span><br>
+                <strong>Termin:</strong> <span id="confirmed-time">...</span><br>
+                <strong>Ort:</strong> Raum 201 (IT-Support)
+            </div>
+
+            <button class="btn" onclick="closeModal()">Zur Übersicht</button>
+        </div>
+    </div>
+
+    <script>
+        /* Logic */
+        function performLogin() {
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if (u === 'Nima' && p === '1234') {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-container').style.display = 'flex';
+                document.getElementById('login-error').style.display = 'none';
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+            }
+        }
+
+        function performLogout() {
+            document.getElementById('user-dropdown').style.display = 'none';
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            navigate('dashboard', document.querySelector('.nav-item'));
+        }
+
+        function toggleUserMenu() {
+            const m = document.getElementById('user-dropdown');
+            m.style.display = m.style.display === 'block' ? 'none' : 'block';
+        }
+
+        window.onclick = function(e) {
+            if (!e.target.closest('.user-container')) {
+                document.getElementById('user-dropdown').style.display = 'none';
+            }
+        }
+
+        function navigate(viewId, navElement) {
+            document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active-view'));
+            document.getElementById('view-' + viewId).classList.add('active-view');
+            
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            if(navElement) navElement.classList.add('active');
+
+            const titles = {'dashboard': 'Dashboard', 'battery': 'Akku & Energie', 'support': 'Support Center', 'impact': 'Nachhaltigkeit', 'diagnosis': 'System Diagnose', 'ticket-form': 'Ticket Erstellen'};
+            document.getElementById('page-title').innerText = titles[viewId] || 'Campus App';
+        }
+
+        function openTicketForm() {
+            navigate('ticket-form', document.querySelectorAll('.nav-item')[2]); 
+            generateTimeSlots(); 
+        }
+
+        function toggleOtherField() {
+            const select = document.getElementById('issue');
+            const container = document.getElementById('other-container');
+            const subject = document.getElementById('custom-subject');
+            const desc = document.getElementById('custom-desc');
+
+            if (select.value === 'other') {
+                container.style.display = 'block';
+                subject.required = true;
+                desc.required = true;
+            } else {
+                container.style.display = 'none';
+                subject.required = false;
+                desc.required = false;
+            }
+        }
+
+        function generateTimeSlots() {
+            const select = document.getElementById('appointment');
+            select.innerHTML = ''; 
+            const now = new Date();
+            const days = [
+                { name: "Heute", slots: ["14:00", "15:30", "16:45"] },
+                { name: "Morgen", slots: ["09:00", "10:30", "11:45", "14:15", "16:00"] },
+                { name: "Übermorgen", slots: ["08:30", "09:15", "10:00", "11:30", "13:00", "14:45"] }
+            ];
+
+            days.forEach((day, index) => {
+                let date = new Date();
+                date.setDate(now.getDate() + index);
+                let dateString = date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+
+                let group = document.createElement('optgroup');
+                group.label = `${day.name} (${dateString})`;
+
+                day.slots.forEach(time => {
+                    let option = document.createElement('option');
+                    option.value = `${dateString}, ${time} Uhr`;
+                    option.text = `${time} Uhr`;
+                    group.appendChild(option);
+                });
+                select.appendChild(group);
+            });
+        }
+
+        function submitTicket(event) {
+            event.preventDefault();
+            const selectedTime = document.getElementById('appointment').value;
+            
+            const issueSelect = document.getElementById('issue');
+            let issueText = "";
+
+            if (issueSelect.value === 'other') {
+                issueText = document.getElementById('custom-subject').value;
+            } else {
+                issueText = issueSelect.options[issueSelect.selectedIndex].text; 
+            }
+
+            const ticketId = '#T-' + Math.floor(Math.random() * 9000 + 1000); 
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+            const tableBody = document.getElementById('ticket-history-body');
+            const newRow = document.createElement('tr');
+            
+            newRow.innerHTML = `
+                <td>${ticketId}</td>
+                <td>${issueText}</td>
+                <td>${dateStr}</td>
+                <td><span class="badge badge-open">Offen</span></td>
+            `;
+            
+            tableBody.insertBefore(newRow, tableBody.firstChild);
+
+            document.getElementById('confirmed-time').innerText = selectedTime;
+            document.getElementById('modal-ticket-id').innerText = ticketId;
+            
+            document.getElementById('success-modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('success-modal').style.display = 'none';
+            document.getElementById('supportForm').reset();
+            toggleOtherField(); 
+            navigate('support', document.querySelectorAll('.nav-item')[2]);
+        }
+
+        function startDiagnosis(navElem) {
+            // Wenn kein navElem übergeben wird (z.B. Dashboard-Klick), markiere Sidebar Item
+            if (!navElem) navElem = document.getElementById('nav-diagnosis');
+            
+            navigate('diagnosis', navElem); 
+            document.getElementById('diagnosis-result').style.display = 'none';
+            const items = ['ram', 'ssd', 'battery', 'fan'];
+            items.forEach(item => {
+                document.getElementById('status-' + item).innerHTML = '<div class="spinner"></div>';
+                document.getElementById('status-' + item).style.display = 'none'; 
+            });
+
+            let delay = 500;
+            
+            document.getElementById('status-ram').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('status-ram').innerHTML = '<span class="status-ok">✔ OK</span>';
+                document.getElementById('status-ssd').style.display = 'block';
+            }, delay += 1500);
+
+            setTimeout(() => {
+                document.getElementById('status-ssd').innerHTML = '<span class="status-ok">✔ OK (250GB frei)</span>';
+                document.getElementById('status-battery').style.display = 'block'; 
+            }, delay += 1500);
+
+            setTimeout(() => {
+                document.getElementById('status-battery').innerHTML = '<span class="status-ok">✔ OK (Spannung stabil)</span>';
+                document.getElementById('status-fan').style.display = 'block'; 
+            }, delay += 1500);
+
+            setTimeout(() => {
+                document.getElementById('status-fan').innerHTML = '<span class="status-fail">⚠️ Ungewöhnlich</span>';
+                document.getElementById('diagnosis-result').style.display = 'block';
+            }, delay += 2000);
+        }
+    </script>
+</body>
+</html>
